@@ -47,6 +47,8 @@ export const SlotsBackupView: React.FC<SlotsBackupViewProps> = ({
           `Arquivo "${result.fileName}" importado (${result.patches.length} patch(es)).`
         );
       }
+    } catch (error) {
+      onStatusMessage(`Falha na operação: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setBusy(false);
     }
@@ -71,6 +73,8 @@ export const SlotsBackupView: React.FC<SlotsBackupViewProps> = ({
         );
         await refreshBackups();
       }
+    } catch (error) {
+      onStatusMessage(`Falha na operação: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setBusy(false);
     }
@@ -88,6 +92,8 @@ export const SlotsBackupView: React.FC<SlotsBackupViewProps> = ({
           : await window.tecnoAmp.createBackupFromTankBTone(currentTone.tankB);
       onStatusMessage(`Snapshot de backup criado: ${entry.fileName}`);
       await refreshBackups();
+    } catch (error) {
+      onStatusMessage(`Falha na operação: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setBusy(false);
     }
@@ -101,6 +107,8 @@ export const SlotsBackupView: React.FC<SlotsBackupViewProps> = ({
         onStatusMessage(`Backup oficial registrado com SHA-256: ${entry.fileName}`);
         await refreshBackups();
       }
+    } catch (error) {
+      onStatusMessage(`Falha na operação: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setBusy(false);
     }
@@ -111,6 +119,8 @@ export const SlotsBackupView: React.FC<SlotsBackupViewProps> = ({
     try {
       const res = await window.tecnoAmp.restoreBackup(backupId);
       onStatusMessage(res.messagePtBr);
+    } catch (error) {
+      onStatusMessage(`Falha na operação: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setBusy(false);
     }
@@ -122,12 +132,12 @@ export const SlotsBackupView: React.FC<SlotsBackupViewProps> = ({
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              Importação Oficial &amp; Gravação em Slot Escolhido (
+              Importação &amp; Substituição no Arquivo (
               {device === 'katana-110-bass' ? 'BOSS Tone Studio .tsl' : 'M-EFCS / .tkb'})
             </h2>
             <p className="card-subtitle">
               Abra um arquivo exportado do editor oficial, escolha exatamente qual slot substituir e
-              gere um backup automático antes da gravação.
+              gere um backup antes de exportar. A posição no arquivo não grava o canal físico do amp.
             </p>
           </div>
           <button type="button" className="btn btn-primary" onClick={handleImportOfficial} disabled={busy}>
@@ -179,7 +189,7 @@ export const SlotsBackupView: React.FC<SlotsBackupViewProps> = ({
                         >
                           {selectedSlotIdx === patch.index ? 'Selecionado' : 'Selecionar Slot'}
                         </button>
-                        {device === 'katana-110-bass' && onLoadImportedKatana && (
+                        {device === 'katana-110-bass' && importedFile.katanaPatches && onLoadImportedKatana && (
                           <button
                             type="button"
                             className="btn"
@@ -208,7 +218,7 @@ export const SlotsBackupView: React.FC<SlotsBackupViewProps> = ({
                 type="button"
                 className="btn btn-primary"
                 onClick={handleMergeSlot}
-                disabled={busy}
+                disabled={busy || importedFile.patches.length === 0 || (device === 'katana-110-bass' && !importedFile.katanaPatches)}
               >
                 Substituir Slot #{selectedSlotIdx + 1} pelo Timbre Atual e Exportar
               </button>

@@ -36,6 +36,9 @@ function createMainWindow(): BrowserWindow {
     void win.loadFile(path.join(__dirname, '../../dist/index.html'));
   }
 
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
+
   win.on('closed', () => {
     mainWindow = null;
   });
@@ -57,10 +60,10 @@ if (!gotSingleInstanceLock) {
   app.whenReady().then(() => {
     // Permite acesso WebMIDI + SysEx apenas quando o usuário habilita a trava por SO
     session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
-      return permission === 'midi' || permission === 'midiSysex';
+      return permission === 'midi' && _webContents === mainWindow?.webContents;
     });
     session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-      callback(permission === 'midi' || permission === 'midiSysex');
+      callback(permission === 'midi' && _webContents === mainWindow?.webContents);
     });
 
     const userDataDir = app.getPath('userData');

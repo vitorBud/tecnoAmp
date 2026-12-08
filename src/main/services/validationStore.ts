@@ -7,8 +7,10 @@ import type {
   ValidationMatrixState,
 } from '../../shared/types/tone';
 import { createDefaultValidationMatrix } from '../../shared/validation/validationMatrix';
+import { SerialQueue, writeJsonAtomically } from './persistence';
 
 export class ValidationStore {
+  private readonly queue = new SerialQueue();
   private readonly filePath: string;
 
   constructor(userDataDir: string) {
@@ -22,8 +24,9 @@ export class ValidationStore {
       if (parsed && Array.isArray(parsed.records) && parsed.records.length > 0) {
         return parsed;
       }
-    } catch {
-      // First run or unreadable file: fall back to clean defaults
+      throw new Error('Matriz de homologação inválida; arquivo preservado.');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
     const defaults = createDefaultValidationMatrix();
     await this.save(defaults);
@@ -32,7 +35,7 @@ export class ValidationStore {
 
   async save(state: ValidationMatrixState): Promise<void> {
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    await fs.writeFile(this.filePath, JSON.stringify(state, null, 2), 'utf-8');
+    await writeJsonAtomically(this.filePath, state);
   }
 
   async getRecord(
@@ -59,6 +62,7 @@ export class ValidationStore {
       >
     >
   ): Promise<ValidationMatrixState> {
+    return this.queue.run(async () => {
     const matrix = await this.load();
     const now = new Date().toISOString();
 
@@ -86,5 +90,6 @@ export class ValidationStore {
 
     await this.save(matrix);
     return matrix;
+    });
   }
 }

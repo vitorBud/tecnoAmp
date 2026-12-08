@@ -89,7 +89,7 @@ export interface UpdateValidationRecordRequest {
 }
 
 export interface TecnoAmpApi {
-  getPlatformInfo: () => Promise<PlatformRuntimeInfo>;
+  getPlatformInfo: (device?: TargetDeviceId) => Promise<PlatformRuntimeInfo>;
   generateTone: (profile: InstrumentProfile) => Promise<CanonicalBassTone>;
   inspectPayload: (req: InspectPayloadRequest) => Promise<InspectPayloadResponse>;
   exportPresetFile: (req: ExportPresetRequest) => Promise<ExportPresetResponse>;

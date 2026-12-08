@@ -1,35 +1,15 @@
-# Matriz de Testes e Homologação — TecnoAmp Bass Studio
+﻿# Matriz de homologação
 
-Use esta matriz (ou a aba **3. Homologação & Testes** dentro do aplicativo) para documentar as versões reais testadas no **Windows 10/11** e no **macOS (Apple Silicon M1)**.
+Estado em 7 de dezembro de 2026. V1 multiplataforma: **pendente**.
 
-## Ordem Recomendada de Validação
+| Alvo | Detecção | Editor | Firmware / driver | Geração e exportação oficiais | Importação oficial | Escrita de slot | Restauração no hardware | USB TecnoAmp |
+|---|---|---|---|---|---|---|---|---|
+| Katana / Windows deste PC | KATANA OK; USB VID_0582 PID_01D8 | Tone Studio for KATANA BASS 1.0.0 (23), conectado e nomes lidos | Não identificados | Pendente; apenas experimental | Pendente | Pendente | Pendente | Bloqueado |
+| Katana / macOS M1 | Não testado | Não testado | Não identificados | Pendente | Pendente | Pendente | Pendente | Bloqueado |
+| Katana / macOS Intel | Não testado | Não testado | Não identificados | Pendente | Pendente | Pendente | Pendente | Bloqueado |
+| TANK-B / Windows | Não testado | M-EFCS não testado | Não identificados | Pendente | Pendente | Pendente | Pendente | Bloqueado |
+| TANK-B / macOS | Não testado | M-EFCS não testado | Não identificados | Pendente | Pendente | Pendente | Pendente | Bloqueado |
 
-1. **Etapa 1 — Windows 10/11 + BOSS KATANA-110 BASS** (fluxo por arquivo `.tsl` no BOSS Tone Studio).
-2. **Etapa 1 — macOS (MacBook Air M1) + BOSS KATANA-110 BASS** (mesmos 5 passos antes de considerar a v1 multiplataforma pronta).
-3. **Validação USB Direta por SO:** somente após validar envio/resposta real naquele SO, habilitar a trava do botão **Aplicar via USB**.
-4. **Etapa 2 — M-VAVE TANK-B** (Windows e macOS com **M-EFCS**).
+A detecção e a leitura pelo editor oficial não comprovam comunicação direta do TecnoAmp. Os testes automatizados e o build estão documentados em [PROJECT_REVIEW.md](PROJECT_REVIEW.md).
 
-## Registro de Versões Testadas
-
-| Etapa | Equipamento | Sistema | Versão do SO | Editor Oficial & Versão | Firmware do Equipamento | Driver USB | Aplicar via USB |
-|---|---|---|---|---|---|---|---|
-| Etapa 1 | BOSS KATANA-110 BASS | Windows 10/11 (x64) | _preencher_ | BOSS Tone Studio for KATANA BASS (_ver._) | _ex.: Ver. 1.04_ | _ex.: KATANA Driver_ | Pendente (usar `.tsl`) |
-| Etapa 1 | BOSS KATANA-110 BASS | macOS Apple Silicon (M1) | _preencher_ | BOSS Tone Studio for KATANA BASS (_ver._) | _ex.: Ver. 1.04_ | _ex.: KATANA Driver macOS_ | Pendente (usar `.tsl`) |
-| Etapa 2 | M-VAVE TANK-B | Windows 10/11 (x64) | _preencher_ | M-EFCS (_ver._) | _preencher_ | USB-HID / MIDI | Pendente (usar arquivo) |
-| Etapa 2 | M-VAVE TANK-B | macOS Apple Silicon (M1) | _preencher_ | M-EFCS (_ver._) | _preencher_ | USB-HID / MIDI | Pendente (usar arquivo) |
-
-## Checklist de 5 Passos por Sistema
-
-Para cada linha acima, marque todos os 5 passos:
-
-- [ ] **1. Geração:** gerar um preset no TecnoAmp (ex.: *Rock Clássico Valvulado* ou *Slap Moderno*).
-- [ ] **2. Exportação:** exportar o arquivo `.tsl` (Katana) ou `.tkb`/`.json` (TANK-B).
-- [ ] **3. Importação pelo editor oficial:** abrir o arquivo exportado no **BOSS Tone Studio** ou **M-EFCS** sem erros de compatibilidade.
-- [ ] **4. Gravação em um slot escolhido:** gravar em um slot real (ex.: `CH2` no Katana ou `1B` no TANK-B), preservando os demais slots após usar **Slots & Backup**.
-- [ ] **5. Restauração do backup:** restaurar o backup salvo antes do teste, verificar integridade **SHA-256** e reimportar no editor oficial para confirmar retorno ao estado anterior.
-
-## Como Verificar o Firmware do BOSS KATANA-110 BASS
-
-1. Desligue o amplificador.
-2. Segure o botão **[TAP]** e ligue a chave **POWER**.
-3. Observe os LEDs indicadores acesos (conforme o guia oficial da BOSS, na versão `1.04` os indicadores **SHAPE** e **CH2** acendem em vermelho).
+Para homologar: registrar versão exata do sistema, editor, driver e firmware; gerar e exportar arquivo nativo; importar no editor; criar backup de todos os canais; escrever no canal escolhido; confirmar os demais; restaurar e conferir o backup no amp. Repetir no M1 depois do Windows. Identificação de firmware deve seguir o guia oficial correspondente, sem presumir combinações de botões ou LEDs.

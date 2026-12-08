@@ -67,10 +67,27 @@ export function validateTankBPreset(preset: TankBPresetParams): string[] {
   if (preset.irCabSlot < 0 || preset.irCabSlot > 8) {
     errors.push(`Slot de IR Cab inválido: ${preset.irCabSlot} (0 = desligado, 1 a 8).`);
   }
+  const numeric: Array<[string, number, number, number]> = [
+    ['Gain', preset.gain, 0, 100], ['Volume', preset.volume, 0, 100],
+    ['Bass', preset.eq.bass, 0, 100], ['Middle', preset.eq.middle, 0, 100],
+    ['Treble', preset.eq.treble, 0, 100], ['Comp', preset.compressorLevel, 0, 100],
+    ['Gate', preset.noiseGate, 0, 100], ['Mod', preset.modulation.level, 0, 100],
+    ['Delay mix', preset.delay.mix, 0, 100], ['Delay time', preset.delay.timeMs, 40, 1000],
+    ['Reverb', preset.reverb.level, 0, 100],
+    ...preset.ledColorRgb.map((value, index): [string, number, number, number] => [`LED ${index}`, value, 0, 255]),
+  ];
+  for (const [label, value, min, max] of numeric) {
+    if (!Number.isFinite(value) || value < min || value > max) errors.push(`${label} fora do intervalo ${min}..${max}.`);
+  }
+  if (!(preset.modulation.type in MOD_INDEX)) errors.push('Modulação inválida.');
+  if (!Number.isInteger(preset.preampModel) || !Number.isInteger(preset.irCabSlot)) errors.push('Modelo e IR devem ser inteiros.');
+  if (preset.ledColorRgb.length !== 3) errors.push('LED requer três canais RGB.');
   return errors;
 }
 
 export function encodeTankB21Bytes(preset: TankBPresetParams): Uint8Array {
+  const errors = validateTankBPreset(preset);
+  if (errors.length) throw new Error(errors.join(' '));
   const bytes = new Uint8Array(21);
   bytes[0] = preset.ampEnabled ? 1 : 0;
   bytes[1] = clampByte(preset.preampModel - 1, 0, 8);
@@ -238,10 +255,19 @@ export function parseTankBFile(
 
   const text = new TextDecoder('utf-8').decode(rawBytes);
   const parsed = JSON.parse(text) as {
+    format?: string;
     bankName?: string;
     presets?: TankBPresetParams[];
   };
-  const presets = Array.isArray(parsed.presets) ? parsed.presets : [];
+  if (!parsed || parsed.format !== 'tecnoamp-mvave-tankb-v1' || !Array.isArray(parsed.presets) || !parsed.presets.length) {
+    throw new Error('Pacote TecnoAmp TANK-B inválido ou formato oficial ainda não suportado.');
+  }
+  const presets = parsed.presets;
+  for (const preset of presets) {
+    const errors = validateTankBPreset(preset);
+    if (errors.length) throw new Error(errors.join(' '));
+  }
+  warnings.push('Pacote experimental TecnoAmp; compatibilidade com M-EFCS não comprovada.');
   const patches: LiveSetPatchSummary[] = presets.map((p, index) => ({
     index,
     name: p.name,
@@ -266,4 +292,20 @@ export function parseTankBFile(
     tankBPatches: presets,
     warnings,
   };
+}
+
+/** Replace one existing preset, retaining metadata and every other preset. */
+export function mergeTankBSlot(raw: Uint8Array, index: number, preset: TankBPresetParams): string {
+  const imported = parseTankBFile(raw);
+  if (!Number.isInteger(index) || index < 0 || index >= imported.patches.length) {
+    throw new Error('Escolha um slot existente no banco TANK-B.');
+  }
+  const errors = validateTankBPreset(preset);
+  if (errors.length) throw new Error(errors.join(' '));
+  if (raw.length === 21) return serializeTankBBundleJson([preset]);
+  const document = JSON.parse(new TextDecoder().decode(raw));
+  const previous = document.presets[index];
+  document.presets[index] = { ...previous, ...preset, targetSlot: previous.targetSlot,
+    binary21Hex: formatTankBHex(encodeTankB21Bytes(preset)) };
+  return JSON.stringify(document, null, 2);
 }

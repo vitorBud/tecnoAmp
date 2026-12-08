@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { listMidiOutputs } from '../utils/webMidiBridge';
 import type {
   PlatformRuntimeInfo,
   TargetDeviceId,
@@ -16,9 +17,26 @@ export const DiagnosticsView: React.FC<DiagnosticsViewProps> = ({
   platformInfo,
   usbCapability,
 }) => {
+  const [midiStatus, setMidiStatus] = useState('Portas MIDI ainda não consultadas.');
+  const [probing, setProbing] = useState(false);
+  const probeMidi = async () => {
+    setProbing(true);
+    try {
+      const ports = await listMidiOutputs();
+      setMidiStatus(ports.length ? `Portas detectadas: ${ports.join(', ')}. Detecção não homologa escrita USB.` : 'Nenhuma saída MIDI conectada foi encontrada.');
+    } catch (error) {
+      setMidiStatus(`Falha na consulta MIDI: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setProbing(false);
+    }
+  };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div className="card">
+        <button type="button" className="btn" disabled={probing} onClick={() => void probeMidi()}>
+          {probing ? 'Consultando MIDI…' : 'Detectar portas MIDI (somente leitura)'}
+        </button>
+        <p role="status">{midiStatus}</p>
         <div className="card-header">
           <div>
             <h2 className="card-title">Adaptador de Sistema Operacional Ativo</h2>

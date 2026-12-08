@@ -134,6 +134,17 @@ export function validateKatanaPreset(preset: KatanaPresetParams): string[] {
   if (!Number.isFinite(preset.fx2.tapMs) || preset.fx2.tapMs < 40 || preset.fx2.tapMs > 2000) {
     errors.push(`FX2 Tap Time fora do intervalo (40 a 2000 ms): ${preset.fx2.tapMs}.`);
   }
+  const enums: Array<[string, string, readonly string[]]> = [
+    ['Slot', preset.targetSlot, SLOTS], ['Amp', preset.ampType, AMP_TYPES],
+    ['Shape', preset.shape, SHAPE_MODES], ['Comp', preset.comp.model, COMP_MODELS],
+    ['Drive', preset.drive.model, DRIVE_MODELS], ['FX1', preset.fx1.model, FX1_MODELS],
+    ['FX2', preset.fx2.model, FX2_MODELS], ['Low Mid', preset.eq.lowMidFreq, LOW_MID_FREQS],
+    ['High Mid', preset.eq.highMidFreq, HIGH_MID_FREQS],
+    ['Air Feel', preset.lineOutAirFeel, AIR_FEELS], ['Power', preset.powerControl, POWER_CONTROLS],
+  ];
+  for (const [label, value, options] of enums) {
+    if (!options.includes(value)) errors.push(`${label} inválido: ${value}.`);
+  }
   return errors;
 }
 
@@ -199,6 +210,10 @@ export function serializeKatanaTsl(
   liveSetName = 'TecnoAmp Katana Bass LiveSet',
   comment = 'LiveSet gerado pelo TecnoAmp Bass Studio para BOSS Tone Studio (KATANA BASS)'
 ): string {
+  for (const patch of patches) {
+    const errors = validateKatanaPreset(patch);
+    if (errors.length) throw new Error(errors.join(' '));
+  }
   const patchNodes = patches.map(katanaPresetToTslPatch);
   const doc: BossTslDocument = {
     formatRev: '0001',
@@ -367,7 +382,30 @@ export function parseKatanaTsl(
   fileName = 'liveset.tsl'
 ): ImportedPresetFile {
   const warnings: string[] = [];
-  const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+  const parsed: unknown = JSON.parse(rawJson);
+  if (!isObject(parsed)) throw new Error('LiveSet inválido: esperado objeto JSON.');
+
+  // Native Tone Studio LiveSets store banks in data[][] and raw hex blocks.
+  // Preserve these bytes without pretending the experimental editor decodes them.
+  if (Array.isArray(parsed.data)) {
+    if (parsed.device !== 'KATANA BASS' || !Array.isArray(parsed.data[0]) || !parsed.data[0].length) {
+      throw new Error('LiveSet oficial inválido ou de outro equipamento.');
+    }
+    const patches: LiveSetPatchSummary[] = parsed.data[0].map((patch: unknown, index: number) => {
+      if (!isObject(patch) || !isObject(patch.paramSet)) throw new Error('Patch oficial sem paramSet.');
+      const bytes = patch.paramSet['UserPatch%PatchName'];
+      if (!Array.isArray(bytes) || bytes.length !== 16 || !bytes.every((byte) => typeof byte === 'string' && /^[0-9a-f]{2}$/i.test(byte))) {
+        throw new Error('Nome de patch oficial inválido.');
+      }
+      return { index, name: decodePatchNameHex16(bytes.join('')), category: 'BASS',
+        comment: typeof patch.memo === 'string' ? patch.memo : '', device: 'KATANA BASS',
+        slotHint: `Posição ${index + 1} no arquivo` };
+    });
+    return { device: 'katana-110-bass', filePath, fileName, format: 'tsl',
+      liveSetName: typeof parsed.name === 'string' ? parsed.name : fileName,
+      patches, rawContent: rawJson,
+      warnings: ['LiveSet nativo reconhecido e preservado. Conversão para o editor e substituição por presets gerados ainda não implementadas.'] };
+  }
 
   const dataNode =
     typeof parsed.data === 'object' && parsed.data !== null
@@ -400,7 +438,7 @@ export function parseKatanaTsl(
   }
 
   if (rawPatchList.length === 0) {
-    warnings.push('Nenhum patch encontrado em patchList neste arquivo .tsl.');
+    throw new Error('Nenhum patch encontrado em patchList neste arquivo .tsl.');
   }
 
   const summaries: LiveSetPatchSummary[] = [];
@@ -409,6 +447,9 @@ export function parseKatanaTsl(
   rawPatchList.forEach((item, index) => {
     const node =
       typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {};
+    if (!isObject(node.paramSet) || !('UserPatch%Gain' in node.paramSet)) {
+      throw new Error('Layout oficial não suportado: ? necessário validar o mapeamento de blocos com um LiveSet real. Nenhum parâmetro foi inventado.');
+    }
     const converted = tslPatchNodeToKatanaParams(node, index);
     katanaPatches.push(converted);
     summaries.push({
@@ -451,29 +492,39 @@ export function mergePatchIntoTsl(
   const parsed = JSON.parse(originalRawJson) as Record<string, unknown>;
   const newNode = katanaPresetToTslPatch(newPreset);
 
-  const liveSetData =
-    typeof parsed.liveSetData === 'object' && parsed.liveSetData !== null
-      ? (parsed.liveSetData as Record<string, unknown>)
-      : undefined;
-
-  const targetList = Array.isArray(liveSetData?.patchList)
-    ? [...(liveSetData.patchList as unknown[])]
-    : Array.isArray(parsed.patchList)
-      ? [...(parsed.patchList as unknown[])]
-      : [];
-
-  if (targetSlotIndex >= 0 && targetSlotIndex < targetList.length) {
-    targetList[targetSlotIndex] = newNode;
-  } else {
-    targetList.push(newNode);
+  const data = isObject(parsed.data) ? parsed.data : parsed;
+  const liveSetData = isObject(data.liveSetData) ? data.liveSetData : undefined;
+  const owners = [liveSetData, data, parsed].filter(
+    (owner, index, all): owner is Record<string, unknown> =>
+      Boolean(owner && Array.isArray(owner.patchList)) && all.indexOf(owner) === index
+  );
+  const source = owners[0]?.patchList as unknown[] | undefined;
+  if (!source || !Number.isInteger(targetSlotIndex) || targetSlotIndex < 0 || targetSlotIndex >= source.length) {
+    throw new Error('Escolha um slot existente no arquivo; índice inválido.');
   }
-
-  if (liveSetData) {
-    liveSetData.patchList = targetList;
+  for (const owner of owners) {
+    const list = owner.patchList as unknown[];
+    if (JSON.stringify(list) !== JSON.stringify(source)) {
+      throw new Error('Arquivo com listas de patches divergentes; alteração cancelada.');
+    }
   }
-  if (Array.isArray(parsed.patchList) || !liveSetData) {
-    parsed.patchList = targetList;
+  const oldNode = source[targetSlotIndex];
+  if (!isObject(oldNode) || !isObject(oldNode.paramSet)) {
+    throw new Error('Patch sem paramSet reconhecido; alteração cancelada.');
   }
-
+  // Unknown official block layouts cannot be converted with invented parameter keys.
+  if (!('UserPatch%Gain' in oldNode.paramSet)) {
+    throw new Error('Mapeamento deste patch oficial ainda não suportado. O arquivo original foi preservado.');
+  }
+  for (const owner of owners) {
+    const list = [...owner.patchList as unknown[]];
+    list[targetSlotIndex] = { ...oldNode, ...newNode,
+      paramSet: { ...oldNode.paramSet, ...newNode.paramSet } };
+    owner.patchList = list;
+  }
   return JSON.stringify(parsed, null, 2);
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -117,7 +117,8 @@ export function findValidationRecord(
 }
 
 export function areAllFiveStepsPassed(record: DeviceOsValidationRecord): boolean {
-  return Object.values(record.steps).every(Boolean);
+  return VALIDATION_STEP_LABELS.every(({ key }) => record.steps[key] === true) &&
+    [record.osVersionTested, record.officialEditorVersion, record.firmwareVersion].every((v) => Boolean(v.trim()));
 }
 
 export function renderValidationReportMarkdown(matrix: ValidationMatrixState): string {
@@ -138,7 +139,7 @@ export function renderValidationReportMarkdown(matrix: ValidationMatrixState): s
   const mark = (ok: boolean) => (ok ? 'OK' : 'Pendente');
   for (const r of matrix.records) {
     lines.push(
-      `| Etapa ${r.stage} | ${r.device} | ${r.osTarget} | ${r.osVersionTested || '-'} | ${r.officialEditorName} (${r.officialEditorVersion || '-'}) | ${r.firmwareVersion || '-'} | ${r.usbDriverVersion || '-'} | ${mark(r.steps.generate)} | ${mark(r.steps.export)} | ${mark(r.steps.officialEditorImport)} | ${mark(r.steps.slotWrite)} | ${mark(r.steps.backupRestore)} | ${r.usbDirectValidated ? 'Habilitado (Validado)' : 'Bloqueado (Pendente)'} |`
+      `| Etapa ${r.stage} | ${r.device} | ${r.osTarget} | ${r.osVersionTested || '-'} | ${r.officialEditorName} (${r.officialEditorVersion || '-'}) | ${r.firmwareVersion || '-'} | ${r.usbDriverVersion || '-'} | ${mark(r.steps.generate)} | ${mark(r.steps.export)} | ${mark(r.steps.officialEditorImport)} | ${mark(r.steps.slotWrite)} | ${mark(r.steps.backupRestore)} | Bloqueado (implementação pendente) |`
     );
   }
 

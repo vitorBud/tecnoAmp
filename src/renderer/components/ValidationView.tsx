@@ -228,15 +228,15 @@ export const ValidationView: React.FC<ValidationViewProps> = ({
             <div>
               <h3 className="card-title">Trava de Segurança do Botão &ldquo;Aplicar via USB&rdquo;</h3>
               <p className="card-subtitle">
-                Habilite somente depois de validar a comunicação USB direta real entre este sistema
-                e o equipamento físico. Enquanto pendente, o app mantém o fluxo por arquivo oficial.
+                A integração USB direta ainda não está implementada e homologada.
+                O checklist registra testes e não habilita o envio ao equipamento.
               </p>
             </div>
             <span
               className={`badge ${activeRecord.usbDirectValidated ? 'badge-ok' : 'badge-warn'}`}
             >
               {activeRecord.usbDirectValidated
-                ? 'USB Direto Liberado neste SO'
+                ? 'Relato manual; USB continua bloqueado'
                 : 'USB Pendente — Fluxo por Arquivo Ativo'}
             </span>
           </div>
@@ -247,7 +247,8 @@ export const ValidationView: React.FC<ValidationViewProps> = ({
             </span>
             <input
               type="checkbox"
-              checked={activeRecord.usbDirectValidated}
+              disabled
+              checked={false}
               onChange={(e) =>
                 void onUpdateRecord(activeRecord.device, activeRecord.osTarget, {
                   usbDirectValidated: e.target.checked,
@@ -312,7 +313,7 @@ export const ValidationView: React.FC<ValidationViewProps> = ({
                           rec.usbDirectValidated ? 'badge-ok' : 'badge-info'
                         }`}
                       >
-                        {rec.usbDirectValidated ? 'Habilitado' : 'Bloqueado (Arquivo)'}
+                        {'Bloqueado (implementação pendente)'}
                       </span>
                     </td>
                   </tr>

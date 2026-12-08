@@ -19,5 +19,6 @@ export function createPlatformAdapter(
   if (platform === 'win32') {
     return new WindowsPlatformAdapter(arch, release, homeDir);
   }
-  return new MacOSPlatformAdapter(platform, arch, release, homeDir);
+  if (platform === 'darwin') return new MacOSPlatformAdapter(platform, arch, release, homeDir);
+  throw new Error(`Sistema não suportado pelo TecnoAmp: ${platform}. Use Windows ou macOS.`);
 }

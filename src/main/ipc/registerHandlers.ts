@@ -19,6 +19,7 @@ import {
   validateKatanaPreset,
 } from '../../shared/formats/katana-bass/tslCodec';
 import {
+  mergeTankBSlot,
   describeTankB21Bytes,
   encodeTankB21Bytes,
   formatTankBHex,
@@ -69,16 +70,26 @@ function showOpen(win: BrowserWindow | null, options: OpenDialogOptions) {
 
 export function registerIpcHandlers(deps: HandlerDeps): void {
   const { getWindow, platformAdapter, usbAdapters, backupService, validationStore } = deps;
+  const handle = (channel: string, listener: Parameters<typeof ipcMain.handle>[1]) => {
+    ipcMain.handle(channel, (event, ...args) => {
+      const win = getWindow();
+      if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) {
+        throw new Error('Origem IPC não autorizada.');
+      }
+      return listener(event, ...args);
+    });
+  };
 
-  ipcMain.handle('tecnoamp:get-platform-info', async () => {
-    return platformAdapter.getRuntimeInfo('katana-110-bass');
+
+  handle('tecnoamp:get-platform-info', async (_event, device: TargetDeviceId = 'katana-110-bass') => {
+    return platformAdapter.getRuntimeInfo(device);
   });
 
-  ipcMain.handle('tecnoamp:generate-tone', async (_event, profile: InstrumentProfile) => {
+  handle('tecnoamp:generate-tone', async (_event, profile: InstrumentProfile) => {
     return generateCanonicalBassTone(profile);
   });
 
-  ipcMain.handle(
+  handle(
     'tecnoamp:inspect-payload',
     async (_event, req: InspectPayloadRequest): Promise<InspectPayloadResponse> => {
       if (req.device === 'katana-110-bass') {
@@ -105,7 +116,7 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
     }
   );
 
-  ipcMain.handle(
+  handle(
     'tecnoamp:export-preset-file',
     async (_event, req: ExportPresetRequest): Promise<ExportPresetResponse> => {
       const win = getWindow();
@@ -113,6 +124,8 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
 
       if (req.device === 'katana-110-bass') {
         const warnings = validateKatanaPreset(req.tone.katana);
+        if (warnings.length) throw new Error(warnings.join(' '));
+        warnings.push('Formato experimental: importação no BOSS Tone Studio ainda não homologada.');
         const safeFileName =
           req.tone.katana.name.replace(/[^A-Za-z0-9_-]/g, '_').toLowerCase() || 'preset';
         const saveResult = await showSave(win, {
@@ -143,6 +156,8 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
       }
 
       const warnings = validateTankBPreset(req.tone.tankB);
+      if (warnings.length) throw new Error(warnings.join(' '));
+      warnings.push('Formato experimental: compatibilidade com M-EFCS não comprovada.');
       const safeFileName =
         req.tone.tankB.name.replace(/[^A-Za-z0-9_-]/g, '_').toLowerCase() || 'tankb_preset';
       const saveResult = await showSave(win, {
@@ -177,7 +192,7 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
     }
   );
 
-  ipcMain.handle(
+  handle(
     'tecnoamp:import-official-file',
     async (_event, device: TargetDeviceId): Promise<ImportedPresetFile | null> => {
       const win = getWindow();
@@ -218,7 +233,7 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
     }
   );
 
-  ipcMain.handle(
+  handle(
     'tecnoamp:merge-slot-and-export',
     async (_event, req: SlotMergeExportRequest): Promise<SlotMergeExportResponse> => {
       const win = getWindow();
@@ -268,7 +283,7 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
       }
 
       warnings.push(...validateTankBPreset(req.tone.tankB));
-      const bundle = serializeTankBBundleJson([req.tone.tankB], `Slot ${req.tone.tankB.targetSlot}`);
+      const bundle = mergeTankBSlot(new Uint8Array(rawSource), req.targetSlotIndex, req.tone.tankB);
       const saveResult = await showSave(win, {
         title: 'Salvar Pacote Atualizado TANK-B',
         defaultPath: req.sourceFilePath.replace(/\.(tkb|tkg|json)$/i, '_atualizado.json'),
@@ -289,11 +304,11 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
     }
   );
 
-  ipcMain.handle('tecnoamp:list-backups', async (_event, device?: TargetDeviceId) => {
+  handle('tecnoamp:list-backups', async (_event, device?: TargetDeviceId) => {
     return backupService.list(device);
   });
 
-  ipcMain.handle('tecnoamp:create-backup-from-file', async (_event, device: TargetDeviceId) => {
+  handle('tecnoamp:create-backup-from-file', async (_event, device: TargetDeviceId) => {
     const win = getWindow();
     const openResult = await showOpen(win, {
       title: 'Selecionar arquivo de backup oficial para registrar no TecnoAmp',
@@ -320,7 +335,7 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
     });
   });
 
-  ipcMain.handle(
+  handle(
     'tecnoamp:create-backup-katana-tone',
     async (_event, tone: KatanaPresetParams, liveSetName: string) => {
       const content = serializeKatanaTsl([tone], liveSetName || `${tone.name} Backup`);
@@ -334,7 +349,7 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
     }
   );
 
-  ipcMain.handle('tecnoamp:create-backup-tankb-tone', async (_event, tone: TankBPresetParams) => {
+  handle('tecnoamp:create-backup-tankb-tone', async (_event, tone: TankBPresetParams) => {
     const content = serializeTankBBundleJson([tone], `${tone.name} Backup`);
     return backupService.createBackupFromBuffer({
       device: 'mvave-tank-b',
@@ -345,7 +360,7 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
     });
   });
 
-  ipcMain.handle(
+  handle(
     'tecnoamp:restore-backup',
     async (_event, backupId: string): Promise<BackupRestoreResponse> => {
       const win = getWindow();
@@ -390,17 +405,17 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
     }
   );
 
-  ipcMain.handle('tecnoamp:reveal-path', async (_event, targetPath: string) => {
+  handle('tecnoamp:reveal-path', async (_event, targetPath: string) => {
     await platformAdapter.revealFileInOs(targetPath);
   });
 
-  ipcMain.handle('tecnoamp:get-usb-capability', async (_event, device: TargetDeviceId) => {
+  handle('tecnoamp:get-usb-capability', async (_event, device: TargetDeviceId) => {
     const adapter = usbAdapters[device];
     const record = await validationStore.getRecord(device, platformAdapter.osTarget);
     return adapter.getCapability(platformAdapter.osTarget, record);
   });
 
-  ipcMain.handle(
+  handle(
     'tecnoamp:apply-via-usb',
     async (_event, device: TargetDeviceId, tone: CanonicalBassTone) => {
       const adapter = usbAdapters[device];
@@ -409,18 +424,18 @@ export function registerIpcHandlers(deps: HandlerDeps): void {
     }
   );
 
-  ipcMain.handle('tecnoamp:get-validation-matrix', async () => {
+  handle('tecnoamp:get-validation-matrix', async () => {
     return validationStore.load();
   });
 
-  ipcMain.handle(
+  handle(
     'tecnoamp:update-validation-record',
     async (_event, req: UpdateValidationRecordRequest) => {
       return validationStore.updateRecord(req.device, req.osTarget, req.patch);
     }
   );
 
-  ipcMain.handle('tecnoamp:export-validation-report', async () => {
+  handle('tecnoamp:export-validation-report', async () => {
     const win = getWindow();
     const matrix = await validationStore.load();
     const markdown = renderValidationReportMarkdown(matrix);

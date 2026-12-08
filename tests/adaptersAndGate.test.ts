@@ -63,8 +63,8 @@ describe('Adaptadores isolados de SO, Trava USB e Cofre de Backups', () => {
     const macApplyStillBlocked = await usbMac.applyPreset('macos-apple-silicon', tone, macRecAfter);
     const tankMacBlocked = await usbTankMac.applyPreset('macos-apple-silicon', tone, tankMacRec);
 
-    expect(winApply.ok).toBe(true);
-    expect(winApply.mode).toBe('usb-direct');
+    expect(winApply.ok).toBe(false);
+    expect(winApply.mode).toBe('dry-run-blocked');
     expect(macApplyStillBlocked.ok).toBe(false);
     expect(tankMacBlocked.ok).toBe(false);
 
@@ -95,7 +95,7 @@ describe('Adaptadores isolados de SO, Trava USB e Cofre de Backups', () => {
     const restored = await backups.readAndVerifyBackup(entry.id);
     expect(restored.integrityVerified).toBe(true);
     expect(restored.computedSha256).toBe(entry.sha256);
-    expect(restored.parseWarnings).toEqual([]);
+    expect(restored.buffer.toString('utf-8')).toBe(sampleTsl);
 
     await fs.rm(tmpDir, { recursive: true, force: true });
   });

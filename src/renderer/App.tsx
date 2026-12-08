@@ -25,7 +25,6 @@ import { PayloadInspectorModal } from './components/PayloadInspectorModal';
 import { SlotsBackupView } from './components/SlotsBackupView';
 import { TankBEditorPanel } from './components/TankBEditorPanel';
 import { ValidationView } from './components/ValidationView';
-import { sendKatanaSysExViaWebMidi } from './utils/webMidiBridge';
 
 type AppTab = 'editor' | 'slots' | 'validation' | 'diagnostics';
 
@@ -50,12 +49,12 @@ export const App: React.FC = () => {
   const [validationMatrix, setValidationMatrix] = useState<ValidationMatrixState | null>(null);
   const [inspectedPayload, setInspectedPayload] = useState<InspectPayloadResponse | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>(
-    'Pronto. Etapa 1 ativa: BOSS KATANA-110 BASS via arquivo .tsl (BOSS Tone Studio).'
+    'Protótipo: formatos de arquivo e comunicação USB aguardam validação no editor oficial e no hardware.'
   );
 
   const refreshPlatformAndCapabilities = async (targetDevice: TargetDeviceId) => {
     const [pInfo, usbCap, matrix] = await Promise.all([
-      window.tecnoAmp.getPlatformInfo(),
+      window.tecnoAmp.getPlatformInfo(targetDevice),
       window.tecnoAmp.getUsbCapability(targetDevice),
       window.tecnoAmp.getValidationMatrix(),
     ]);
@@ -65,7 +64,7 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    void refreshPlatformAndCapabilities(device);
+    void refreshPlatformAndCapabilities(device).catch((error) => setStatusMessage(String(error)));
   }, [device]);
 
   const handleRegenerate = async (nextProfile: InstrumentProfile) => {
@@ -102,12 +101,6 @@ export const App: React.FC = () => {
     const result = await window.tecnoAmp.applyViaUsb(device, tone);
     if (!result.ok) {
       setStatusMessage(result.messagePtBr);
-      return;
-    }
-
-    if (device === 'katana-110-bass' && result.sysexFramesHex) {
-      const midiRes = await sendKatanaSysExViaWebMidi(result.sysexFramesHex);
-      setStatusMessage(midiRes.messagePtBr);
       return;
     }
 
@@ -151,6 +144,15 @@ export const App: React.FC = () => {
     setActiveTab('editor');
     setStatusMessage(`Patch "${patch.name}" carregado no editor para ajustes.`);
   };
+
+  useEffect(() => {
+    const onError = (event: PromiseRejectionEvent) => {
+      event.preventDefault();
+      setStatusMessage(`Falha na operação: ${event.reason instanceof Error ? event.reason.message : String(event.reason)}`);
+    };
+    window.addEventListener('unhandledrejection', onError);
+    return () => window.removeEventListener('unhandledrejection', onError);
+  }, []);
 
   const usbEnabled = Boolean(usbCapability?.usbDirectEnabled);
 
@@ -235,7 +237,7 @@ export const App: React.FC = () => {
           <div className="topbar-info">
             <h1>
               {device === 'katana-110-bass'
-                ? 'BOSS KATANA-110 BASS — Presets Reais (.tsl)'
+                ? 'BOSS KATANA-110 BASS — Presets experimentais (.tsl)'
                 : 'M-VAVE TANK-B — Etapa 2 (.tkb / M-EFCS)'}
             </h1>
             <p>{statusMessage}</p>
@@ -250,7 +252,7 @@ export const App: React.FC = () => {
               className={`btn ${device === 'katana-110-bass' ? 'btn-primary' : 'btn-tankb'}`}
               onClick={() => void handleExportOfficial()}
             >
-              Exportar para {device === 'katana-110-bass' ? 'BOSS Tone Studio (.tsl)' : 'M-EFCS'}
+              Exportar experimental para {device === 'katana-110-bass' ? 'BOSS Tone Studio (.tsl)' : 'M-EFCS'}
             </button>
             <button
               type="button"
@@ -282,7 +284,7 @@ export const App: React.FC = () => {
                     <h2 className="card-title">Gerador Inteligente de Timbres de Contrabaixo</h2>
                     <p className="card-subtitle">
                       Núcleo compartilhado entre Windows e macOS: escolha estilo, cordas, captação e
-                      técnica para gerar parâmetros reais para o equipamento ativo.
+                      técnica para gerar sugestões de parâmetros. Compatibilidade oficial pendente.
                     </p>
                   </div>
                   <button
@@ -410,6 +412,7 @@ export const App: React.FC = () => {
 
           {activeTab === 'slots' && (
             <SlotsBackupView
+              key={device}
               device={device}
               currentTone={tone}
               onStatusMessage={setStatusMessage}

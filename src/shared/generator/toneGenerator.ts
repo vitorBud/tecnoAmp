@@ -499,11 +499,18 @@ function createBaseTankB(
 }
 
 export function generateCanonicalBassTone(profile: InstrumentProfile): CanonicalBassTone {
+  if (!profile || ![4, 5, 6].includes(profile.strings) ||
+      !['active', 'passive'].includes(profile.pickup) ||
+      !['fingerstyle', 'pick', 'slap'].includes(profile.technique) ||
+      !TONE_ARCHETYPES.some((item) => item.id === profile.archetype) ||
+      !Number.isInteger(profile.variationSeed) || profile.variationSeed < 0 || profile.variationSeed > 99) {
+    throw new Error('Perfil de instrumento inválido. Escolha os valores disponíveis no gerador.');
+  }
   const descriptor =
     TONE_ARCHETYPES.find((item) => item.id === profile.archetype) ?? TONE_ARCHETYPES[0];
 
   const katanaBase = createBaseKatana(profile.archetype, profile.variationSeed);
-  const tankB = createBaseTankB(profile.archetype, profile.variationSeed, descriptor.ledRgb);
+  const tankB = createBaseTankB(profile.archetype, profile.variationSeed, [...descriptor.ledRgb]);
 
   const katana: KatanaPresetParams = {
     ...katanaBase,
@@ -556,7 +563,7 @@ export function generateCanonicalBassTone(profile: InstrumentProfile): Canonical
       profile.pickup === 'active' ? 'ativo' : 'passivo'
     }) tocado com ${techTag.toLowerCase()}.`,
     createdAt: new Date().toISOString(),
-    profile,
+    profile: { ...profile },
     katana,
     tankB,
   };

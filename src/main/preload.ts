@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { TecnoAmpApi } from '../shared/types/ipc';
 
 const api: TecnoAmpApi = {
-  getPlatformInfo: () => ipcRenderer.invoke('tecnoamp:get-platform-info'),
+  getPlatformInfo: (device) => ipcRenderer.invoke('tecnoamp:get-platform-info', device),
   generateTone: (profile) => ipcRenderer.invoke('tecnoamp:generate-tone', profile),
   inspectPayload: (req) => ipcRenderer.invoke('tecnoamp:inspect-payload', req),
   exportPresetFile: (req) => ipcRenderer.invoke('tecnoamp:export-preset-file', req),

@@ -63,7 +63,7 @@ describe('BOSS KATANA-110 BASS — Gerador, .tsl e SysEx', () => {
         name: 'Backup Original',
         patchList: [
           { name: 'ORIGINAL CH1', comment: '', category: 'CLEAN', paramSet: { raw: 'KEEP_ME' } },
-          { name: 'ORIGINAL CH2', comment: '', category: 'ROCK', paramSet: { raw: 'REPLACE_ME' } },
+          { name: 'ORIGINAL CH2', comment: '', category: 'ROCK', paramSet: { raw: 'REPLACE_ME', 'UserPatch%Gain': 50 } },
         ],
       },
     });

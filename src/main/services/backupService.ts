@@ -4,8 +4,10 @@ import path from 'node:path';
 import { parseKatanaTsl } from '../../shared/formats/katana-bass/tslCodec';
 import { parseTankBFile } from '../../shared/formats/tank-b/tankBCodec';
 import type { BackupEntry, TargetDeviceId } from '../../shared/types/tone';
+import { SerialQueue, writeJsonAtomically } from './persistence';
 
 export class BackupService {
+  private readonly queue = new SerialQueue();
   private readonly backupsDir: string;
   private readonly indexFilePath: string;
 
@@ -18,15 +20,17 @@ export class BackupService {
     try {
       const raw = await fs.readFile(this.indexFilePath, 'utf-8');
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? (parsed as BackupEntry[]) : [];
-    } catch {
+      if (!Array.isArray(parsed)) throw new Error('índice de backups inválido.');
+      return parsed as BackupEntry[];
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       return [];
     }
   }
 
   private async writeIndex(entries: BackupEntry[]): Promise<void> {
     await fs.mkdir(this.backupsDir, { recursive: true });
-    await fs.writeFile(this.indexFilePath, JSON.stringify(entries, null, 2), 'utf-8');
+    await writeJsonAtomically(this.indexFilePath, entries);
   }
 
   async list(device?: TargetDeviceId): Promise<BackupEntry[]> {
@@ -42,11 +46,12 @@ export class BackupService {
     patchCount: number;
     sourceDescription: string;
   }): Promise<BackupEntry> {
+    return this.queue.run(async () => {
     await fs.mkdir(this.backupsDir, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const safeHint = params.fileNameHint.replace(/[^A-Za-z0-9._-]/g, '_');
     const id = `bkp-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-    const storedName = `${stamp}__${safeHint}`;
+    const storedName = `${stamp}__${id}__${safeHint}`;
     const filePath = path.join(this.backupsDir, storedName);
 
     await fs.writeFile(filePath, params.buffer);
@@ -68,6 +73,7 @@ export class BackupService {
     existing.unshift(entry);
     await this.writeIndex(existing);
     return entry;
+    });
   }
 
   async readAndVerifyBackup(backupId: string): Promise<{
@@ -83,17 +89,22 @@ export class BackupService {
       throw new Error(`Backup não encontrado: ${backupId}`);
     }
 
+    if (path.dirname(path.resolve(entry.filePath)) !== path.resolve(this.backupsDir)) {
+      throw new Error('Caminho do backup fora do cofre.');
+    }
     const buffer = await fs.readFile(entry.filePath);
     const computedSha256 = crypto.createHash('sha256').update(buffer).digest('hex');
     const integrityVerified = computedSha256 === entry.sha256;
 
     let parseWarnings: string[] = [];
-    if (entry.device === 'katana-110-bass') {
-      const parsed = parseKatanaTsl(buffer.toString('utf-8'), entry.filePath, entry.fileName);
-      parseWarnings = parsed.warnings;
-    } else {
-      const parsed = parseTankBFile(new Uint8Array(buffer), entry.filePath, entry.fileName);
-      parseWarnings = parsed.warnings;
+    if (integrityVerified) {
+      try {
+        parseWarnings = entry.device === 'katana-110-bass'
+          ? parseKatanaTsl(buffer.toString('utf-8'), entry.filePath, entry.fileName).warnings
+          : parseTankBFile(new Uint8Array(buffer), entry.filePath, entry.fileName).warnings;
+      } catch (error) {
+        parseWarnings = [error instanceof Error ? error.message : String(error)];
+      }
     }
 
     return {

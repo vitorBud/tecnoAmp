@@ -25,7 +25,7 @@ export const PayloadInspectorModal: React.FC<PayloadInspectorModalProps> = ({
               {device === 'katana-110-bass' ? 'BOSS KATANA-110 BASS' : 'M-VAVE TANK-B'}
             </h2>
             <p className="card-subtitle">
-              Verificação completa do payload antes de exportar para o editor oficial ou enviar via USB.
+              Inspeção experimental. Formatos e endereços não homologados; não envie estes quadros ao hardware.
             </p>
           </div>
           <button type="button" className="btn" onClick={onClose}>
@@ -45,7 +45,7 @@ export const PayloadInspectorModal: React.FC<PayloadInspectorModalProps> = ({
             </div>
           ) : (
             <div className="notice-banner ok">
-              Todos os parâmetros estão dentro dos limites válidos do equipamento.
+              Parâmetros dentro dos limites definidos pelo protótipo. Isso não comprova compatibilidade com o equipamento.
             </div>
           )}
 
@@ -61,7 +61,7 @@ export const PayloadInspectorModal: React.FC<PayloadInspectorModalProps> = ({
           {payload.tslJsonPreview && (
             <div>
               <h3 className="card-title" style={{ marginBottom: 8 }}>
-                Conteúdo Real do Arquivo .tsl (BOSS Tone Studio)
+                Prévia experimental .tsl (compatibilidade oficial pendente)
               </h3>
               <pre className="code-box">{payload.tslJsonPreview}</pre>
             </div>
